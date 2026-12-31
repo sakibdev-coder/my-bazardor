@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo } from "react";
-import { toBangla } from "../../data";
+import { money, toBangla } from "../../data";
 import { AuthGuard, BackHome, Shell, useProducts } from "../../ui";
 
 export default function ProductDetailPage() {
@@ -31,13 +31,6 @@ export default function ProductDetailPage() {
     if (!product?.markets?.length) return [];
     return [...product.markets].sort((a, b) => a.avg - b.avg);
   }, [product]);
-
-  const formatAvg = (val: number): string => {
-    if (val % 1 === 0) {
-      return `${toBangla(val)} টাকা`;
-    }
-    return `${toBangla(val.toFixed(2))} টাকা`;
-  };
 
   return (
     <Shell>
@@ -128,11 +121,6 @@ export default function ProductDetailPage() {
                   background: "#ffffff",
                   border: "1px solid #e2e8f0",
                   borderRadius: 20,
-                  padding: "24px 32px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 24,
                   boxShadow: "0 1px 3px rgba(0,0,0,0.02)",
                   marginBottom: 20,
                 }}
@@ -180,7 +168,7 @@ export default function ProductDetailPage() {
                         margin: "4px 0 0",
                       }}
                     >
-                      {product.unit} · {product.categoryLabel}
+                      <span className="category-tag">{product.categoryLabel}</span> {product.unit}
                     </p>
                     <p
                       className="detail-hero-diff"
@@ -228,7 +216,7 @@ export default function ProductDetailPage() {
                       margin: "2px 0",
                     }}
                   >
-                    {toBangla(product.price)}
+                    {toBangla(product.price.toLocaleString("en-US"))}
                   </div>
                   <div
                     className="detail-price-unit"
@@ -246,9 +234,9 @@ export default function ProductDetailPage() {
                       gap: 2,
                       color:
                         product.dir === "up"
-                          ? "#dc2626"
+                          ? "#15803d"
                           : product.dir === "down"
-                          ? "#16a34a"
+                          ? "#dc2626"
                           : "#64748b",
                     }}
                   >
@@ -265,7 +253,6 @@ export default function ProductDetailPage() {
                   background: "#ffffff",
                   border: "1px solid #e2e8f0",
                   borderRadius: 20,
-                  padding: "28px 32px",
                   boxShadow: "0 1px 3px rgba(0,0,0,0.02)",
                 }}
               >
@@ -309,7 +296,7 @@ export default function ProductDetailPage() {
                       className="detail-summary-card-price green"
                       style={{ fontSize: 22, fontWeight: 700, color: "#059669", margin: "2px 0" }}
                     >
-                      {toBangla(product.minPrice)} টাকা
+                      {money(product.minPrice)}
                     </div>
                     <div
                       className="detail-summary-card-note"
@@ -342,7 +329,7 @@ export default function ProductDetailPage() {
                       className="detail-summary-card-price red"
                       style={{ fontSize: 22, fontWeight: 700, color: "#e11d48", margin: "2px 0" }}
                     >
-                      {toBangla(product.maxPrice)} টাকা
+                      {money(product.maxPrice)}
                     </div>
                     <div
                       className="detail-summary-card-note"
@@ -375,7 +362,7 @@ export default function ProductDetailPage() {
                       className="detail-summary-card-price green"
                       style={{ fontSize: 22, fontWeight: 700, color: "#059669", margin: "2px 0" }}
                     >
-                      {toBangla(product.avgPrice)} টাকা
+                      {money(product.avgPrice)}
                     </div>
                     <div
                       className="detail-summary-card-note"
@@ -510,7 +497,7 @@ export default function ProductDetailPage() {
                                 textAlign: "center",
                               }}
                             >
-                              {toBangla(m.min)} টাকা
+                              {money(m.min)}
                             </td>
                             <td
                               style={{
@@ -520,7 +507,7 @@ export default function ProductDetailPage() {
                                 textAlign: "center",
                               }}
                             >
-                              {toBangla(m.max)} টাকা
+                              {money(m.max)}
                             </td>
                             <td
                               style={{
@@ -531,7 +518,7 @@ export default function ProductDetailPage() {
                                 textAlign: "right",
                               }}
                             >
-                              {formatAvg(m.avg)}
+                              {money(m.avg)}
                             </td>
                           </tr>
                         ))}

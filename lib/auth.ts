@@ -1,20 +1,57 @@
-import { betterAuth } from "better-auth";
+import "server-only";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { MongoClient } from "mongodb";
 
-export const auth = betterAuth({
-  secret: process.env.BETTER_AUTH_SECRET || "bazardor-secret-key-32-chars-long-min-2026",
-  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
-  emailAndPassword: {
-    enabled: true,
-    requireEmailVerification: false,
-  },
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID || "google-client-id-demo",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "google-client-secret-demo",
-    },
-    github: {
-      clientId: process.env.GITHUB_CLIENT_ID || "github-client-id-demo",
-      clientSecret: process.env.GITHUB_CLIENT_SECRET || "github-client-secret-demo",
-    },
-  },
-});
+const globalForMongo = globalThis as typeof globalThis & { _bazardorMongo?: MongoClient };
+
+function getDatabase() {
+  const uri = process.env.MONGODB_URI;
+  // Without a database BetterAuth keeps users in memory, which is only useful in development.
+  if (!uri) return undefined;
+  const client = (globalForMongo._bazardorMongo ??= new MongoClient(uri));
+  return mongodbAdapter(client.db(process.env.MONGODB_DB || "bazardor"));
+}
+
+function getBaseURL() {
+  if (process.env.BETTER_AUTH_URL) return process.env.BETTER_AUTH_URL;
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  // Left undefined locally so BetterAuth uses the origin of the request (any port works).
+  return vercelHost ? `https://${vercelHost}` : undefined;
+}
+
+function getSocialProviders() {
+  const env = process.env;
+  const providers: BetterAuthOptions["socialProviders"] = {};
+  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
+    providers.google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET };
+  }
+  if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
+    providers.github = { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET };
+  }
+  return providers;
+}
+
+/** Environment variables a production deployment cannot authenticate users without. */
+export function getMissingAuthEnv() {
+  if (process.env.NODE_ENV !== "production") return [];
+  return ["BETTER_AUTH_SECRET", "MONGODB_URI"].filter((key) => !process.env[key]);
+}
+
+function createAuth() {
+  return betterAuth({
+    secret: process.env.BETTER_AUTH_SECRET,
+    baseURL: getBaseURL(),
+    trustedOrigins: process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : [],
+    database: getDatabase(),
+    emailAndPassword: { enabled: true, minPasswordLength: 6 },
+    socialProviders: getSocialProviders(),
+  });
+}
+
+let instance: ReturnType<typeof createAuth> | undefined;
+
+/** Created on first request so `next build` does not need the auth secrets. */
+export function getAuth() {
+  return (instance ??= createAuth());
+}

@@ -2,79 +2,118 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Toaster, toast } from "react-hot-toast";
 import {
   categories,
   formatChange,
+  getBanglaDate,
   money,
   normalizeProduct,
   Product,
   products,
 } from "./data";
-import { clearClientSession, getClientSession, UserSession } from "@/lib/auth-client";
+import { authClient, SOCIAL_LOGIN_KEY } from "@/lib/auth-client";
 
-function formatCurrentDateTime(date: Date) {
-  const dateText = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Dhaka",
-  }).format(date);
-  const timeText = new Intl.DateTimeFormat("bn-BD", {
+const subscribeToNothing = () => () => {};
+
+/** False during server rendering and hydration, true afterwards. */
+function useMounted() {
+  return useSyncExternalStore(subscribeToNothing, () => true, () => false);
+}
+
+function formatTime(date: Date) {
+  return new Intl.DateTimeFormat("bn-BD", {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
     hour12: true,
     timeZone: "Asia/Dhaka",
   }).format(date);
-
-  return `আজ ${dateText} · ${timeText}`;
 }
 
-export function LiveDateTime() {
-  const [dateTime, setDateTime] = useState<string | null>(null);
+/** Current time, or null until the browser has taken over from the prerendered HTML. */
+function useNow() {
+  const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
-    const updateDateTime = () => setDateTime(formatCurrentDateTime(new Date()));
-    updateDateTime();
-    const interval = window.setInterval(updateDateTime, 1000);
-
+    const update = () => setNow(new Date());
+    update();
+    const interval = window.setInterval(update, 1000);
     return () => window.clearInterval(interval);
   }, []);
 
-  return <small className="live-date-time">{dateTime ?? "তারিখ ও সময় লোড হচ্ছে..."}</small>;
+  return now;
+}
+
+export function LiveDateTime() {
+  const now = useNow();
+  return (
+    <small className="live-date-time">
+      {now ? (
+        <>আজ {getBanglaDate(now)}<span className="live-time"> · {formatTime(now)}</span></>
+      ) : (
+        "তারিখ লোড হচ্ছে..."
+      )}
+    </small>
+  );
+}
+
+export function BanglaDate() {
+  const now = useNow();
+  return <span>{now ? `আজ ${getBanglaDate(now)}` : "আজকের বাজারদর"}</span>;
 }
 
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
-  const [session, setSession] = useState<UserSession | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useMounted();
+  const { data, isPending } = authClient.useSession();
+  const user = data?.user;
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const { items } = useProducts();
 
+  // Close the account menu on an outside click or Escape.
   useEffect(() => {
-    const syncSession = () => {
-      const sess = getClientSession();
-      // Default to Rezwan if demo session is requested, or user session
-      setSession(sess);
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
     };
-    syncSession();
-    queueMicrotask(() => setMounted(true));
-
-    window.addEventListener("bazardor-auth-change", syncSession);
-    window.addEventListener("storage", syncSession);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("bazardor-auth-change", syncSession);
-      window.removeEventListener("storage", syncSession);
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
     };
-  }, []);
+  }, [menuOpen]);
 
-  const signOut = () => {
-    clearClientSession();
-    setSession(null);
+  // On small screens the category row scrolls, so bring the active link into view.
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>(".active");
+    if (nav && active) nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!user) return;
+    const provider = sessionStorage.getItem(SOCIAL_LOGIN_KEY);
+    if (!provider) return;
+    sessionStorage.removeItem(SOCIAL_LOGIN_KEY);
+    toast.success(`${provider} দিয়ে সফলভাবে লগইন হয়েছে!`);
+  }, [user]);
+
+  const signOut = async () => {
     setMenuOpen(false);
+    const { error } = await authClient.signOut();
+    if (error) {
+      toast.error("সাইন আউট করা যায়নি। আবার চেষ্টা করুন।");
+      return;
+    }
     toast.success("আপনি সফলভাবে সাইন আউট করেছেন");
     router.push("/");
   };
@@ -87,23 +126,7 @@ export function Header() {
       <div className="nav-top-row">
         <div className="nav-top-inner">
           <Link href="/" className="brand" aria-label="বাজার দর হোমপেজ">
-            <div className="brand-icon-box">
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="brand-cart-svg"
-              >
-                <circle cx="9" cy="21" r="1" />
-                <circle cx="20" cy="21" r="1" />
-                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-              </svg>
-            </div>
+            <span className="brand-icon-box" aria-hidden="true">🛒</span>
             <div className="brand-text-col">
               <strong className="brand-title">বাজার দর</strong>
               <LiveDateTime />
@@ -111,8 +134,10 @@ export function Header() {
           </Link>
 
           <div className="auth-nav">
-            {mounted && session ? (
-              <div className="user-dropdown-wrap">
+            {!mounted || isPending ? (
+              <div className="skeleton auth-nav-skeleton" aria-label="লোড হচ্ছে..." />
+            ) : user ? (
+              <div className="user-dropdown-wrap" ref={menuRef}>
                 <button
                   type="button"
                   className="user-menu-btn"
@@ -121,27 +146,22 @@ export function Header() {
                   id="user-profile-menu-button"
                 >
                   <div className="user-avatar-circle">
-                    <img
-                      src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80"
-                      alt={session.name}
-                      onError={(e) => {
-                        // Fallback to initial if image fails
-                        e.currentTarget.style.display = "none";
-                      }}
-                    />
-                    <span className="avatar-fallback-initial">
-                      {session.name.charAt(0).toUpperCase()}
-                    </span>
+                    {user.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- provider avatars come from varying hosts
+                      <img src={user.image} alt="" referrerPolicy="no-referrer" />
+                    ) : (
+                      user.name.charAt(0).toUpperCase()
+                    )}
                   </div>
-                  <span className="user-menu-name">{session.name}</span>
+                  <span className="user-menu-name">{user.name}</span>
                   <span className="user-menu-chevron" aria-hidden="true">▾</span>
                 </button>
 
                 {menuOpen && (
                   <div className="user-dropdown-menu">
                     <div className="dropdown-header">
-                      <strong>{session.name}</strong>
-                      <small>{session.email}</small>
+                      <strong>{user.name}</strong>
+                      <small>{user.email}</small>
                     </div>
                     <Link
                       href="/profile"
@@ -170,11 +190,11 @@ export function Header() {
               </div>
             ) : (
               <div className="guest-auth-buttons">
-                <Link href="/signin" className="text-button">
+                <Link href="/signin" className="btn btn-sm sm:btn-md nav-signin">
                   সাইন ইন
                 </Link>
-                <Link href="/signup" className="signup-button">
-                  সাইন আপ <span aria-hidden="true">↗</span>
+                <Link href="/signup" className="btn btn-sm sm:btn-md nav-signup">
+                  সাইন আপ
                 </Link>
               </div>
             )}
@@ -184,10 +204,11 @@ export function Header() {
 
       {/* 2. Middle Row: Centered Category Navigation */}
       <div className="nav-categories-row">
-        <nav className="centered-category-nav" aria-label="ক্যাটাগরি নেভিগেশন">
+        <nav ref={navRef} className="centered-category-nav" aria-label="ক্যাটাগরি নেভিগেশন">
           <Link
             className={`cat-nav-link ${pathname === "/" ? "active" : ""}`}
             href="/"
+            aria-current={pathname === "/" ? "page" : undefined}
           >
             <span className="cat-dot">🏠</span>
             <span>হোম</span>
@@ -199,6 +220,7 @@ export function Header() {
                 key={category.slug}
                 className={`cat-nav-link ${isActive ? "active" : ""}`}
                 href={`/category/${category.slug}`}
+                aria-current={isActive ? "page" : undefined}
               >
                 <span className="cat-dot">{category.icon}</span>
                 <span>{category.label}</span>
@@ -236,12 +258,19 @@ export function Footer() {
   return (
     <footer className="site-footer">
       <div className="footer-content">
-        <div className="footer-brand">
-          <span className="footer-logo">🛒 বাজার দর</span>
-          <p>প্রয়োজনীয় পণ্যের দাম এক নজরে।</p>
+        <div className="footer-main">
+          <div>
+            <Link href="/" className="footer-logo"><span aria-hidden="true">🛒</span> বাজার দর</Link>
+            <p>বাজার দর — প্রয়োজনীয় পণ্যের দাম এক নজরে।</p>
+          </div>
+          <p className="footer-disclaimer">সকল দাম সম্ভাব্য; বাজার অবস্থার ওপর নির্ভর করে পরিবর্তিত হয়।</p>
         </div>
-        <div className="footer-disclaimer">
-          <p>সকল দাম সম্ভাব্য; বাজার অবস্থার ওপর নির্ভর করে পরিবর্তিত হয়।</p>
+        <div className="footer-bottom">
+          <nav className="footer-links" aria-label="ফুটার ক্যাটাগরি">
+            {categories.map((category) => (
+              <Link key={category.slug} href={`/category/${category.slug}`}>{category.label}</Link>
+            ))}
+          </nav>
           <small>© ২০২৬ বাজার দর | সর্বস্বত্ব সংরক্ষিত</small>
         </div>
       </div>
@@ -294,64 +323,6 @@ export function ChangeBadge({ change }: { change: number | { dir?: string; pct?:
   return <span className={`change-badge ${dir}`}>{badge}</span>;
 }
 
-export function MarketBasketIllustration() {
-  return (
-    <div className="hero-basket-art" aria-hidden="true">
-      <svg
-        viewBox="0 0 320 260"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="basket-svg"
-      >
-        {/* Soft ground shadow */}
-        <ellipse cx="160" cy="242" rx="105" ry="12" fill="#e5e7eb" />
-
-        {/* Purple plum / grapes on left */}
-        <circle cx="88" cy="180" r="22" fill="#a855f7" />
-        <path d="M88 158 C88 150 92 144 98 140" stroke="#15803d" strokeWidth="3" strokeLinecap="round" />
-
-        {/* Red apple */}
-        <circle cx="120" cy="160" r="32" fill="#ef4444" />
-        <ellipse cx="112" cy="148" rx="8" ry="14" fill="#f87171" opacity="0.6" />
-        <path d="M120 128 C120 118 126 112 134 108" stroke="#15803d" strokeWidth="3.5" strokeLinecap="round" />
-
-        {/* Big Green Apple in center */}
-        <circle cx="180" cy="150" r="38" fill="#10b981" />
-        <ellipse cx="170" cy="136" rx="9" ry="16" fill="#34d399" opacity="0.6" />
-        <path d="M180 112 C180 98 188 90 200 86" stroke="#047857" strokeWidth="4" strokeLinecap="round" />
-        <path d="M180 102 C170 94 165 96 162 104 C162 110 172 108 180 102Z" fill="#059669" />
-        <path d="M185 102 C196 92 204 96 205 104 C205 110 192 108 185 102Z" fill="#047857" />
-
-        {/* Bright orange tomato / citrus */}
-        <circle cx="152" cy="190" r="24" fill="#f97316" />
-        <path d="M152 166 C152 160 156 156 160 154" stroke="#15803d" strokeWidth="3" strokeLinecap="round" />
-
-        {/* Yellow-orange citrus on right */}
-        <circle cx="225" cy="186" r="26" fill="#eab308" />
-        <ellipse cx="218" cy="176" rx="6" ry="10" fill="#facc15" opacity="0.6" />
-        <path d="M225 160 C225 152 230 148 236 146" stroke="#15803d" strokeWidth="3" strokeLinecap="round" />
-        <path d="M228 152 C236 146 242 148 243 154 C243 158 234 156 228 152Z" fill="#15803d" />
-
-        {/* Wooden Basket */}
-        <path
-          d="M65 190 L85 240 C86 244 90 246 95 246 L225 246 C230 246 234 244 235 240 L255 190 Z"
-          fill="#9a5b28"
-        />
-        <path d="M78 190 L95 246" stroke="#783e15" strokeWidth="3.5" />
-        <path d="M102 190 L115 246" stroke="#783e15" strokeWidth="3.5" />
-        <path d="M128 190 L136 246" stroke="#783e15" strokeWidth="3.5" />
-        <path d="M156 190 L158 246" stroke="#783e15" strokeWidth="3.5" />
-        <path d="M184 190 L180 246" stroke="#783e15" strokeWidth="3.5" />
-        <path d="M212 190 L202 246" stroke="#783e15" strokeWidth="3.5" />
-        <path d="M238 190 L223 246" stroke="#783e15" strokeWidth="3.5" />
-
-        {/* Basket Top Rim */}
-        <rect x="58" y="184" width="204" height="12" rx="6" fill="#783e15" />
-      </svg>
-    </div>
-  );
-}
-
 export function ProductCard({ product }: { product: Product }) {
   return (
     <Link
@@ -396,11 +367,18 @@ export function SkeletonGrid({ count = 8 }: { count?: number }) {
   return (
     <div className="product-grid" aria-busy="true" aria-label="লোড হচ্ছে...">
       {Array.from({ length: count }).map((_, index) => (
-        <div className="skeleton-card" key={index}>
-          <div className="skeleton circle" />
-          <div className="skeleton line" />
-          <div className="skeleton short" />
-          <div className="skeleton price" />
+        <div className="product-card" key={index}>
+          <div className="card-top-row">
+            <div className="skeleton icon" />
+            <div className="card-title-col">
+              <div className="skeleton line" />
+              <div className="skeleton short" />
+            </div>
+          </div>
+          <div className="card-bottom-row">
+            <div className="skeleton price" />
+            <div className="skeleton badge" />
+          </div>
         </div>
       ))}
     </div>
@@ -409,7 +387,7 @@ export function SkeletonGrid({ count = 8 }: { count?: number }) {
 
 export function BackHome() {
   return (
-    <Link className="primary-button" href="/">
+    <Link className="btn btn-primary" href="/">
       হোম পেজে ফিরে যান <span aria-hidden="true">↗</span>
     </Link>
   );
@@ -418,23 +396,27 @@ export function BackHome() {
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [ready, setReady] = useState(false);
+  const mounted = useMounted();
+  const { data: session, isPending } = authClient.useSession();
+  const wasSignedIn = useRef(false);
 
   useEffect(() => {
-    const session = getClientSession();
-    if (!session) {
-      toast.error("এই পেজ দেখতে আগে সাইন ইন করুন");
-      router.replace(`/signin?next=${encodeURIComponent(pathname)}`);
+    if (isPending) return;
+    if (session) {
+      wasSignedIn.current = true;
+    } else if (wasSignedIn.current) {
+      // Signed out while on this page: go home without the "sign in first" message.
+      wasSignedIn.current = false;
+      router.replace("/");
     } else {
-      queueMicrotask(() => setReady(true));
+      router.replace(`/signin?next=${encodeURIComponent(pathname)}&reason=auth`);
     }
-  }, [pathname, router]);
+  }, [session, isPending, pathname, router]);
 
-  if (!ready) {
+  if (!mounted || !session) {
     return (
-      <div className="auth-loading" role="status">
-        <div className="spinner" />
-        <p>লগইন যাচাই করা হচ্ছে...</p>
+      <div className="loading-page" role="status" aria-label="লগইন যাচাই করা হচ্ছে...">
+        <SkeletonGrid count={6} />
       </div>
     );
   }
@@ -442,46 +424,47 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+const API_BASE_URLS = [
+  "https://openapi.programming-hero.com/api/bazardor",
+  "https://api.api-store.workers.dev/api/bazardor",
+  "https://api.abcz.workers.dev/api/bazardor",
+];
+const CACHE_MS = 60_000;
+
+async function fetchProducts(): Promise<Product[]> {
+  for (const baseUrl of API_BASE_URLS) {
+    try {
+      const response = await fetch(`${baseUrl}/products`, { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) continue;
+      const data = await response.json();
+      if (Array.isArray(data) && data.length) return data.map(normalizeProduct);
+    } catch {
+      // Try the next API.
+    }
+  }
+  return products; // Every API failed: show the bundled data.
+}
+
+let cache: { promise: Promise<Product[]>; at: number } | undefined;
+
+/** Shares one request between the ticker and the page. */
+function loadProducts() {
+  if (!cache || Date.now() - cache.at > CACHE_MS) cache = { promise: fetchProducts(), at: Date.now() };
+  return cache.promise;
+}
+
 export function useProducts() {
-  const [items, setItems] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<Product[] | null>(null);
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    const load = async () => {
-      try {
-        let response = await fetch("https://api.api-store.workers.dev/api/bazardor/products", {
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          response = await fetch("https://api.abcz.workers.dev/api/bazardor/products", {
-            signal: controller.signal,
-          });
-        }
-
-        if (!response.ok) throw new Error("API failed");
-
-        const data = await response.json();
-        if (!Array.isArray(data) || data.length === 0) throw new Error("Invalid array");
-
-        const remote = data.map((item, index) => normalizeProduct(item, index));
-        setItems(remote);
-      } catch {
-        if (!controller.signal.aborted) {
-          setItems(products);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
+    let active = true;
+    void loadProducts().then((loaded) => {
+      if (active) setItems(loaded);
+    });
+    return () => {
+      active = false;
     };
-
-    void load();
-    return () => controller.abort();
   }, []);
 
-  return { items: items.length ? items : products, loading };
+  return { items: items ?? products, loading: items === null };
 }

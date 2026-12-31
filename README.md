@@ -7,7 +7,7 @@
 ## 🌟 মূল বৈশিষ্ট্যসমূহ (Key Features)
 
 1. **দ্বিমুখী নির্ভরযোগ্য এপিআই ও রিয়েল-টাইম তথ্য ইন্টিগ্রেশন:**
-   - প্রাথমিক এপিআই (`https://api.api-store.workers.dev/api/bazardor`) এবং স্বয়ংক্রিয় অল্টারনেটিভ এপিআই (`https://api.abcz.workers.dev/api/bazardor`) এর সাথে স্থানীয় ৩৩টি পণ্যের অফলাইন ফলব্যাক ডেটাবেজ।
+   - মূল এপিআই (`https://openapi.programming-hero.com/api/bazardor`), দুটি বিকল্প এপিআই এবং স্থানীয় ৩৩টি পণ্যের অফলাইন ফলব্যাক ডেটা।
    - সম্পূর্ণ বাংলা সংখ্যা (০-৯) এবং টাকা/একক ফরম্যাটিং।
 
 2. **লাইভ মারকুই প্রাইস টিকার ও রেসপনসিভ ন্যাভবার:**
@@ -46,8 +46,9 @@
 - **ফ্রেমওয়ার্ক:** [Next.js 16](https://nextjs.org/) (App Router & Turbopack)
 - **লাইব্রেরি:** [React 19](https://react.dev/)
 - **টাইপসেফটি:** [TypeScript](https://www.typescriptlang.org/)
-- **স্টাইলিং:** Vanilla Modern CSS Tokens + [Tailwind CSS 4](https://tailwindcss.com/)
-- **অথেনটিকেশন:** [BetterAuth](https://better-auth.com/) (Client & Next.js API Routes)
+- **স্টাইলিং:** [Tailwind CSS 4](https://tailwindcss.com/) + [DaisyUI 5](https://daisyui.com/) + Custom CSS
+- **অথেনটিকেশন:** [BetterAuth](https://better-auth.com/) (Email/Password, Google, GitHub)
+- **ডেটাবেজ:** [MongoDB](https://www.mongodb.com/) (ব্যবহারকারী ও সেশন)
 - **নোটিফিকেশন:** [react-hot-toast](https://react-hot-toast.com/)
 - **আইকন ও ইমোজি:** Noto Bengali Typography & Curated Emojis
 
@@ -55,8 +56,9 @@
 
 ## 📡 এপিআই এন্ডপয়েন্ট (API Endpoints)
 
-- **Primary Base URL:** `https://api.api-store.workers.dev/api/bazardor`
-- **Alternative Base URL:** `https://api.abcz.workers.dev/api/bazardor`
+- **Main API URL:** `https://openapi.programming-hero.com/api/bazardor`
+- **Alternative 1:** `https://api.api-store.workers.dev/api/bazardor`
+- **Alternative 2:** `https://api.abcz.workers.dev/api/bazardor`
 
 | এন্ডপয়েন্ট | বিবরণ |
 |---|---|
@@ -72,7 +74,7 @@
 
 ১. ডিপোজিটরি ক্লোন করুন:
 ```bash
-git clone https://github.com/ProgrammingHero1/B14-A7-Bazar-Dor.git
+git clone https://github.com/sakibdev-coder/my-bazardor.git
 cd my-bazardor
 ```
 
@@ -81,14 +83,23 @@ cd my-bazardor
 npm install
 ```
 
-৩. ডেভেলপমেন্ট সার্ভার চালু করুন:
+৩. এনভায়রনমেন্ট ফাইল তৈরি করুন এবং মানগুলো বসান:
+```bash
+cp .env.example .env.local
+```
+
+লোকালে `MONGODB_URI` ছাড়াও চলে, তবে সার্ভার বন্ধ করলে অ্যাকাউন্ট মুছে যায়। প্রোডাকশনে `BETTER_AUTH_SECRET` ও `MONGODB_URI` আবশ্যক; Google/GitHub লগইনের জন্য নিজ নিজ client id ও secret লাগবে।
+
+OAuth callback URL: `<site-url>/api/auth/callback/google` এবং `<site-url>/api/auth/callback/github`
+
+৪. ডেভেলপমেন্ট সার্ভার চালু করুন:
 ```bash
 npm run dev
 ```
 
-৪. ব্রাউজারে `http://localhost:3000` ওপেন করে অ্যাপ্লিকেশনটি ব্যবহার করুন।
+৫. ব্রাউজারে `http://localhost:3000` ওপেন করে অ্যাপ্লিকেশনটি ব্যবহার করুন।
 
-৫. প্রোডাকশন বিল্ড যাচাই করতে:
+৬. প্রোডাকশন বিল্ড যাচাই করতে:
 ```bash
 npm run build
 npm run start

@@ -1,19 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { getClientSession, UserSession } from "@/lib/auth-client";
+import { authClient } from "@/lib/auth-client";
 import { AuthGuard, Shell } from "../ui";
 
 export default function Profile() {
-  const [session, setSession] = useState<UserSession | null>(null);
-
-  useEffect(() => {
-    queueMicrotask(() => setSession(getClientSession()));
-  }, []);
-
-  const userName = session?.name || "ব্যবহারকারী";
-  const userEmail = session?.email || "user@bazardor.com";
+  const { data: session } = authClient.useSession();
+  const userName = session?.user.name || "ব্যবহারকারী";
+  const userEmail = session?.user.email;
 
   return (
     <Shell>
@@ -31,7 +25,7 @@ export default function Profile() {
                 {userName.charAt(0).toUpperCase()}
               </div>
               <div className="profile-meta">
-                <span className="user-role-badge">✓ ভেরিফাইড সদস্য</span>
+                <span className="user-role-badge">✓ সদস্য</span>
                 <h2 className="user-display-name">{userName}</h2>
                 <p className="user-display-email">{userEmail}</p>
                 <small className="user-join-info">অ্যাকাউন্ট স্ট্যাটাস: সক্রিয়</small>
@@ -41,7 +35,7 @@ export default function Profile() {
             {/* Requirement C3: In My Profile route there will be an update button. On clicking it, Take user to another route */}
             <div className="profile-card-right">
               <Link
-                className="primary-button update-btn"
+                className="btn btn-primary update-btn"
                 href="/profile/update"
                 id="btn-update-profile-info"
               >
@@ -53,11 +47,11 @@ export default function Profile() {
           <div className="profile-extra-sections">
             <div className="profile-info-box">
               <h3>🔒 নিরাপত্তা ও গোপনীয়তা</h3>
-              <p>আপনার তথ্য BetterAuth সুরক্ষা প্রোটোকল দ্বারা সম্পূর্ণ এনক্রিপ্টেড ও সুরক্ষিত।</p>
+              <p>আপনার লগইন সেশন BetterAuth দিয়ে পরিচালিত হয়; পাসওয়ার্ড কখনো সরাসরি সংরক্ষণ করা হয় না।</p>
             </div>
             <div className="profile-info-box">
-              <h3>📊 বাজারদর অগ্রাধিকার</h3>
-              <p>আপনার পছন্দের খাদ্যদ্রব্যের দৈনিক মূল্য পরিবর্তনের নোটিফিকেশন চালু রয়েছে।</p>
+              <h3>📊 বাজারভিত্তিক দাম</h3>
+              <p>যেকোনো পণ্যের কার্ডে ক্লিক করে বিভিন্ন বাজারের সর্বনিম্ন, সর্বাধিক ও গড় দাম দেখুন।</p>
             </div>
           </div>
         </div>
