@@ -12,6 +12,7 @@ import {
   normalizeProduct,
   Product,
   products,
+  toBangla,
 } from "./data";
 import { authClient, SOCIAL_LOGIN_KEY } from "@/lib/auth-client";
 
@@ -22,16 +23,6 @@ function useMounted() {
   return useSyncExternalStore(subscribeToNothing, () => true, () => false);
 }
 
-function formatTime(date: Date) {
-  return new Intl.DateTimeFormat("bn-BD", {
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Dhaka",
-  }).format(date);
-}
-
 /** Current time, or null until the browser has taken over from the prerendered HTML. */
 function useNow() {
   const [now, setNow] = useState<Date | null>(null);
@@ -39,34 +30,47 @@ function useNow() {
   useEffect(() => {
     const update = () => setNow(new Date());
     update();
-    const interval = window.setInterval(update, 1000);
+    const interval = window.setInterval(update, 60_000);
     return () => window.clearInterval(interval);
   }, []);
 
   return now;
 }
 
-export function LiveDateTime() {
-  const now = useNow();
-  return (
-    <small className="live-date-time">
-      {now ? (
-        <>আজ {getBanglaDate(now)}<span className="live-time"> · {formatTime(now)}</span></>
-      ) : (
-        "তারিখ লোড হচ্ছে..."
-      )}
-    </small>
-  );
-}
-
 export function BanglaDate() {
   const now = useNow();
-  return <span>{now ? `আজ ${getBanglaDate(now)}` : "আজকের বাজারদর"}</span>;
+  return <>{now ? getBanglaDate(now) : "আজকের বাজারদর"}</>;
+}
+
+export function useSignOut() {
+  const router = useRouter();
+  return async () => {
+    const { error } = await authClient.signOut();
+    if (error) {
+      toast.error("সাইন আউট করা যায়নি। আবার চেষ্টা করুন।");
+      return;
+    }
+    toast.success("আপনি সফলভাবে সাইন আউট করেছেন");
+    router.push("/");
+  };
+}
+
+export function UserAvatar({ user }: { user: { name: string; image?: string | null } }) {
+  return (
+    <span className="user-avatar" aria-hidden="true">
+      {user.image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- provider avatars come from varying hosts
+        <img src={user.image} alt="" referrerPolicy="no-referrer" />
+      ) : (
+        user.name.charAt(0).toUpperCase()
+      )}
+    </span>
+  );
 }
 
 export function Header() {
   const pathname = usePathname();
-  const router = useRouter();
+  const signOut = useSignOut();
   const mounted = useMounted();
   const { data, isPending } = authClient.useSession();
   const user = data?.user;
@@ -107,17 +111,6 @@ export function Header() {
     toast.success(`${provider} দিয়ে সফলভাবে লগইন হয়েছে!`);
   }, [user]);
 
-  const signOut = async () => {
-    setMenuOpen(false);
-    const { error } = await authClient.signOut();
-    if (error) {
-      toast.error("সাইন আউট করা যায়নি। আবার চেষ্টা করুন।");
-      return;
-    }
-    toast.success("আপনি সফলভাবে সাইন আউট করেছেন");
-    router.push("/");
-  };
-
   const tickerList = items.length ? items : products;
 
   return (
@@ -129,7 +122,7 @@ export function Header() {
             <span className="brand-icon-box" aria-hidden="true">🛒</span>
             <div className="brand-text-col">
               <strong className="brand-title">বাজার দর</strong>
-              <LiveDateTime />
+              <small className="brand-date"><BanglaDate /></small>
             </div>
           </Link>
 
@@ -145,14 +138,7 @@ export function Header() {
                   aria-expanded={menuOpen}
                   id="user-profile-menu-button"
                 >
-                  <div className="user-avatar-circle">
-                    {user.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- provider avatars come from varying hosts
-                      <img src={user.image} alt="" referrerPolicy="no-referrer" />
-                    ) : (
-                      user.name.charAt(0).toUpperCase()
-                    )}
-                  </div>
+                  <UserAvatar user={user} />
                   <span className="user-menu-name">{user.name}</span>
                   <span className="user-menu-chevron" aria-hidden="true">▾</span>
                 </button>
@@ -170,30 +156,25 @@ export function Header() {
                     >
                       <span aria-hidden="true">👤</span> আমার প্রোফাইল
                     </Link>
-                    <Link
-                      href="/profile/update"
-                      className="dropdown-item"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      <span aria-hidden="true">✏️</span> তথ্য আপডেট করুন
-                    </Link>
-                    <div className="dropdown-divider" />
                     <button
                       type="button"
-                      onClick={signOut}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void signOut();
+                      }}
                       className="dropdown-item dropdown-logout"
                     >
-                      <span aria-hidden="true">🚪</span> সাইন আউট
+                      <span aria-hidden="true">↩</span> সাইন আউট
                     </button>
                   </div>
                 )}
               </div>
             ) : (
               <div className="guest-auth-buttons">
-                <Link href="/signin" className="btn btn-sm sm:btn-md nav-signin">
+                <Link href="/signin" className="btn btn-ghost btn-sm sm:btn-md">
                   সাইন ইন
                 </Link>
-                <Link href="/signup" className="btn btn-sm sm:btn-md nav-signup">
+                <Link href="/signup" className="btn btn-primary btn-sm sm:btn-md">
                   সাইন আপ
                 </Link>
               </div>
@@ -202,17 +183,9 @@ export function Header() {
         </div>
       </div>
 
-      {/* 2. Middle Row: Centered Category Navigation */}
+      {/* 2. Middle Row: Category Navigation */}
       <div className="nav-categories-row">
-        <nav ref={navRef} className="centered-category-nav" aria-label="ক্যাটাগরি নেভিগেশন">
-          <Link
-            className={`cat-nav-link ${pathname === "/" ? "active" : ""}`}
-            href="/"
-            aria-current={pathname === "/" ? "page" : undefined}
-          >
-            <span className="cat-dot">🏠</span>
-            <span>হোম</span>
-          </Link>
+        <nav ref={navRef} className="category-nav" aria-label="ক্যাটাগরি নেভিগেশন">
           {categories.map((category) => {
             const isActive = pathname === `/category/${category.slug}`;
             return (
@@ -258,21 +231,8 @@ export function Footer() {
   return (
     <footer className="site-footer">
       <div className="footer-content">
-        <div className="footer-main">
-          <div>
-            <Link href="/" className="footer-logo"><span aria-hidden="true">🛒</span> বাজার দর</Link>
-            <p>বাজার দর — প্রয়োজনীয় পণ্যের দাম এক নজরে।</p>
-          </div>
-          <p className="footer-disclaimer">সকল দাম সম্ভাব্য; বাজার অবস্থার ওপর নির্ভর করে পরিবর্তিত হয়।</p>
-        </div>
-        <div className="footer-bottom">
-          <nav className="footer-links" aria-label="ফুটার ক্যাটাগরি">
-            {categories.map((category) => (
-              <Link key={category.slug} href={`/category/${category.slug}`}>{category.label}</Link>
-            ))}
-          </nav>
-          <small>© ২০২৬ বাজার দর | সর্বস্বত্ব সংরক্ষিত</small>
-        </div>
+        <p>বাজার দর — প্রয়োজনীয় পণ্যের দাম এক নজরে।</p>
+        <p>সকল দাম সম্ভাব্য; বাজার অবস্থার ওপর নির্ভর করে পরিবর্তিত হয়।</p>
       </div>
     </footer>
   );
@@ -323,6 +283,15 @@ export function ChangeBadge({ change }: { change: number | { dir?: string; pct?:
   return <span className={`change-badge ${dir}`}>{badge}</span>;
 }
 
+/** Price with a large number and a small "টাকা". */
+export function Price({ value, className = "" }: { value: number; className?: string }) {
+  return (
+    <strong className={`price ${className}`}>
+      {toBangla(Math.round(value).toLocaleString("en-US"))} <span>টাকা</span>
+    </strong>
+  );
+}
+
 export function ProductCard({ product }: { product: Product }) {
   return (
     <Link
@@ -343,7 +312,7 @@ export function ProductCard({ product }: { product: Product }) {
       <div className="card-bottom-row">
         <div className="card-price-col">
           <small className="card-price-label">আজকের দাম</small>
-          <strong className="card-price-val">{money(product.price)}</strong>
+          <Price value={product.price} className="card-price-val" />
         </div>
         <div className="card-badge-col">
           <ChangeBadge change={product.change} />

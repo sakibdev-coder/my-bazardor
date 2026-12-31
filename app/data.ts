@@ -129,29 +129,17 @@ export function parseUnit(rawUnit?: string): { full: string; short: string } {
   return { full: rawUnit ? `প্রতি ${rawUnit}` : "প্রতি কেজি", short: rawUnit || "কেজি" };
 }
 
-const banglaMonths = [
-  "বৈশাখ", "জ্যৈষ্ঠ", "আষাঢ়", "শ্রাবণ", "ভাদ্র", "আশ্বিন",
-  "কার্তিক", "অগ্রহায়ণ", "পৌষ", "মাঘ", "ফাল্গুন", "চৈত্র",
-];
-
-/** Bangla calendar date in Dhaka, using Bangladesh's revised calendar (১ বৈশাখ = 14 April). */
+/** Today's date in Dhaka, written in Bangla, e.g. মঙ্গলবার, ৬ অক্টোবর, ২০২৬. */
 export function getBanglaDate(now: Date): string {
-  const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" })
-    .format(now)
-    .split("-")
-    .map(Number);
-  const today = Date.UTC(year, month - 1, day);
-  const startYear = today >= Date.UTC(year, 3, 14) ? year : year - 1;
-  let remaining = Math.round((today - Date.UTC(startYear, 3, 14)) / 86_400_000);
-
-  // ফাল্গুন falls in the following Gregorian year and gains a day when that year is a leap year.
-  const next = startYear + 1;
-  const isLeap = (next % 4 === 0 && next % 100 !== 0) || next % 400 === 0;
-  const lengths = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, isLeap ? 30 : 29, 30];
-
-  let index = 0;
-  while (remaining >= lengths[index]) remaining -= lengths[index++];
-  return `${toBangla(remaining + 1)} ${banglaMonths[index]} ${toBangla(startYear - 593)}`;
+  const parts = new Intl.DateTimeFormat("bn-BD", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Dhaka",
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value;
+  return `${part("weekday")}, ${part("day")} ${part("month")}, ${part("year")}`;
 }
 
 type ApiProduct = {

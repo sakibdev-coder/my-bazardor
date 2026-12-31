@@ -59,8 +59,8 @@ export default function SignIn() {
   return (
     <Shell>
       <AuthCard
-        title="লগইন করুন"
-        subtitle="আপনার অ্যাকাউন্টে প্রবেশ করে সব বিস্তারিত বাজার তথ্য দেখুন।"
+        title="সাইন ইন"
+        subtitle="বিস্তারিত দাম, বাজার তুলনা ও প্রোফাইল দেখতে অ্যাকাউন্টে ঢুকুন।"
         footer={<>অ্যাকাউন্ট নেই? <Link href="/signup" className="auth-card-link">সাইন আপ করুন</Link></>}
       >
         <form ref={formRef} onSubmit={handleSignIn} noValidate className="auth-figma-form">
@@ -68,7 +68,7 @@ export default function SignIn() {
           <AuthField label="পাসওয়ার্ড" name="password" type="password" placeholder="আপনার পাসওয়ার্ড লিখুন" autoComplete="current-password" />
           <FormError message={error} />
           <button type="submit" className="btn btn-primary w-full" disabled={loading}>
-            {loading ? "লগইন হচ্ছে..." : "লগইন করুন"}
+            {loading ? "সাইন ইন হচ্ছে..." : "সাইন ইন"}
           </button>
         </form>
       </AuthCard>

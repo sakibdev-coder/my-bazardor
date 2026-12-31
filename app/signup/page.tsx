@@ -61,7 +61,7 @@ export default function SignUp() {
           <AuthField label="পাসওয়ার্ড নিশ্চিত করুন" name="confirmPassword" type="password" placeholder="পাসওয়ার্ড আবার লিখুন" autoComplete="new-password" />
           <FormError message={error} />
           <button type="submit" className="btn btn-primary w-full" disabled={loading}>
-            {loading ? "তৈরি হচ্ছে..." : "সাইন আপ করুন"}
+            {loading ? "তৈরি হচ্ছে..." : "অ্যাকাউন্ট তৈরি করুন"}
           </button>
         </form>
       </AuthCard>

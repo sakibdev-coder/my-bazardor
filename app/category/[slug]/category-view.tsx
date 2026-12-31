@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { getCategoryBySlug, resolveCategorySlug } from "../../data";
+import { getCategoryBySlug, resolveCategorySlug, toBangla } from "../../data";
 import { BackHome, ProductGrid, Shell, SkeletonGrid, useProducts } from "../../ui";
 
 export default function CategoryView({ slug }: { slug: string }) {
@@ -38,19 +38,17 @@ export default function CategoryView({ slug }: { slug: string }) {
 
   return (
     <Shell>
-      <div className="page-intro">
-        <div className="intro-copy">
-          <span className="eyebrow">ক্যাটাগরি অনুযায়ী বাজারদর</span>
-          <h1>
-            <span className="cat-icon" aria-hidden="true">{category.icon}</span> {category.label}
-          </h1>
-          <p>আজকের বাজারে {category.label} ক্যাটাগরির সমস্ত পণ্যের সর্বশেষ ও নির্ভরযোগ্য মূল্যতালিকা।</p>
+      <header className="panel category-head">
+        <span className="category-head-icon" aria-hidden="true">{category.icon}</span>
+        <div>
+          <h1>{category.label}</h1>
+          <p>{loading ? "পণ্য লোড হচ্ছে..." : `${toBangla(sorted.length)}টি পণ্যের আজকের দাম ও পরিবর্তন`}</p>
         </div>
+      </header>
 
-        {/* Sort control dropdown (C1) */}
-        <div className="sort-container">
+      <div className="panel sort-bar">
           <label className="sort-control" htmlFor="sort-select">
-            <span className="sort-label">সাজান:</span>
+            <span>সাজান</span>
             <div className="select-wrapper">
               <select
                 id="sort-select"
@@ -65,17 +63,15 @@ export default function CategoryView({ slug }: { slug: string }) {
               <span className="select-chevron" aria-hidden="true">▾</span>
             </div>
           </label>
-        </div>
       </div>
 
-      <div className="category-line" />
-
       {loading ? (
-        <SkeletonGrid count={8} />
+        <SkeletonGrid count={6} />
       ) : sorted.length ? (
-        <div className="category-products-wrap">
+        <>
+          <p className="result-count">মোট {toBangla(sorted.length)}টি পণ্য দেখানো হচ্ছে</p>
           <ProductGrid items={sorted} />
-        </div>
+        </>
       ) : (
         <EmptyState
           title="এই ক্যাটাগরিতে কোনো পণ্য পাওয়া যায়নি"
