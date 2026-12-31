@@ -14,8 +14,11 @@ function getDatabase() {
 }
 
 function getBaseURL() {
-  if (process.env.BETTER_AUTH_URL) return process.env.BETTER_AUTH_URL;
+  const configured = process.env.BETTER_AUTH_URL;
   const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  // A localhost value copied from .env.local would make every login on Vercel fail.
+  const isLocalOnVercel = vercelHost && configured?.includes("//localhost");
+  if (configured && !isLocalOnVercel) return configured;
   // Left undefined locally so BetterAuth uses the origin of the request (any port works).
   return vercelHost ? `https://${vercelHost}` : undefined;
 }
